@@ -1,0 +1,6 @@
+@SkinScan.API_HostAddress = http://localhost:5114
+
+GET {{SkinScan.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

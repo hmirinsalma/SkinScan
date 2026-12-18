@@ -1,0 +1,76 @@
+# ===================================
+# SkinScan - Gitignore
+# ===================================
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+*.egg-info/
+dist/
+build/
+
+# ML Models (trop gros pour GitHub)
+ml-service/models/*.keras
+ml-service/models/*.h5
+ml-service/models/*.weights.h5
+
+# Datasets (trop gros)
+ml-service/data/raw/
+ml-service/data/processed/train/
+ml-service/data/processed/test/
+ml-service/data/processed/validation/
+
+# Uploads temporaires
+ml-service/temp_uploads/
+ml-service/uploads/
+
+# Node
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/build/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# .NET
+backend/SkinScan.API/bin/
+backend/SkinScan.API/obj/
+backend/SkinScan.API/uploads/
+*.user
+*.suo
+*.cache
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment variables
+.env
+.env.local
+
+# Logs
+*.log
+logs/
+
+# Docker volumes
+docker-data/
+
+# Backup files
+*.bak
+*.backup
