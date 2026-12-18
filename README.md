@@ -106,16 +106,47 @@ Le système identifie **7 types de lésions** à partir d'images dermatologiques
 ### Configuration
 
 **1. Base de données MySQL**
+
+Créer un fichier `.env` à la racine du projet :
+
+```bash
+# .env
+MYSQL_ROOT_PASSWORD=your_secure_root_password
+MYSQL_DATABASE=skinscan_db
+MYSQL_USER=skinscan_user
+MYSQL_PASSWORD=your_secure_password
+```
+
+Lancer MySQL avec Docker :
+
 ```bash
 docker run -d --name skinscan-mysql \
-  -e MYSQL_ROOT_PASSWORD=root \
-  -e MYSQL_DATABASE=skinscan_db \
-  -e MYSQL_USER=skinscan_user \
-  -e MYSQL_PASSWORD=skinscan_pass_123 \
+  --env-file .env \
   -p 3306:3306 mysql:8.0
 ```
 
+**⚠️ IMPORTANT** : Ne jamais commiter le fichier `.env` (déjà dans `.gitignore`)
+
 **2. Backend .NET**
+
+Créer `backend/SkinScan.API/appsettings.Development.json` (non versionné) :
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=localhost;Port=3306;Database=skinscan_db;User=skinscan_user;Password=YOUR_PASSWORD_HERE;"
+  },
+  "JwtSettings": {
+    "SecretKey": "YOUR_JWT_SECRET_KEY_MIN_32_CHARS",
+    "Issuer": "SkinScan.API",
+    "Audience": "SkinScan.Client",
+    "ExpirationMinutes": 1440
+  }
+}
+```
+
+Lancer le backend :
+
 ```bash
 cd backend/SkinScan.API
 dotnet restore
@@ -124,11 +155,23 @@ dotnet run --urls "http://localhost:5114"
 ```
 
 **3. ML Service Python**
+
+Créer `ml-service/.env` (non versionné) :
+
+```bash
+# ml-service/.env
+GROQ_API_KEY=your_groq_api_key_here
+```
+
+Installer et lancer :
+
 ```bash
 cd ml-service
 pip install -r requirements.txt
 python app.py
 ```
+
+**🔑 Obtenir une clé Groq** : [console.groq.com](https://console.groq.com/keys)
 
 **4. Frontend React**
 ```bash

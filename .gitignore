@@ -2,6 +2,13 @@
 # SkinScan - Gitignore
 # ===================================
 
+# Environment variables (SECRETS)
+.env
+.env.local
+.env.production
+backend/SkinScan.API/appsettings.Development.json
+ml-service/.env
+
 # Python
 __pycache__/
 *.py[cod]
