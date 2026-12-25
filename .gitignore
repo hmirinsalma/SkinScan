@@ -4,10 +4,12 @@
 
 # Environment variables (SECRETS)
 .env
-.env.local
-.env.production
-backend/SkinScan.API/appsettings.Development.json
+.env.*
+!.env.example
+backend/SkinScan.API/appsettings.*.json
+!backend/SkinScan.API/appsettings.example.json
 ml-service/.env
+frontend/.env
 
 # Python
 __pycache__/
@@ -22,10 +24,18 @@ ENV/
 dist/
 build/
 
-# ML Models (trop gros pour GitHub)
+# ML Models & training artifacts (too large / generated)
 ml-service/models/*.keras
 ml-service/models/*.h5
 ml-service/models/*.weights.h5
+ml-service/models/training_log_*.csv
+ml-service/models/logs/
+ml-service/models/*.png
+
+# Runtime vector database (rebuilt from knowledge_base/)
+ml-service/chroma_db/
+*.sqlite3
+*.sqlite3-journal
 
 # Datasets (trop gros)
 ml-service/data/raw/
@@ -67,12 +77,25 @@ backend/SkinScan.API/uploads/
 .DS_Store
 Thumbs.db
 
-# Environment variables
-.env
-.env.local
+# Test & coverage outputs
+TestResults/
+coverage/
+frontend/coverage/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Terraform (never commit state or secrets)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+override.tf
+override.tf.json
 
 # Logs
-*.log
 logs/
 
 # Docker volumes
