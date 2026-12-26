@@ -1,0 +1,109 @@
+# ============================================
+# Pipeline CI/CD - SkinScan PFA 2026
+# Auteur : Salma Hmirine
+# Se déclenche à chaque push ou Pull Request
+# ============================================
+
+name: SkinScan CI Pipeline
+
+# DÉCLENCHEUR : quand est-ce que le pipeline se lance ?
+on:
+  push:
+    branches: [ main, develop, feature/** ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+
+  # -----------------------------------------------
+  # JOB 1 : Build du Frontend (React + Vite)
+  # Responsable : Salma Hmirine
+  # -----------------------------------------------
+  build-frontend:
+    name: Build Frontend (React)
+    runs-on: ubuntu-latest
+
+    steps:
+      # Étape 1 : Récupérer le code depuis GitHub
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Étape 2 : Installer Node.js version 18
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      # Étape 3 : Installer les dépendances npm
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      # Étape 4 : Compiler le projet React
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+  # -----------------------------------------------
+  # JOB 2 : Build du Backend (.NET Core)
+  # Responsable : Salma Hmirine
+  # -----------------------------------------------
+  build-backend:
+    name: Build Backend (.NET)
+    runs-on: ubuntu-latest
+
+    steps:
+      # Étape 1 : Récupérer le code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Étape 2 : Installer .NET SDK version 8
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # Étape 3 : Restaurer les packages NuGet
+      - name: Restore dependencies
+        working-directory: backend/SkinScan.API
+        run: dotnet restore
+
+      # Étape 4 : Compiler le backend
+      - name: Build backend
+        working-directory: backend/SkinScan.API
+        run: dotnet build --no-restore --configuration Release
+
+  # -----------------------------------------------
+  # JOB 3 : Vérification du ML Service (Python)
+  # Responsable : Salma Hmirine
+  # -----------------------------------------------
+  build-ml-service:
+    name: Build ML Service (Python)
+    runs-on: ubuntu-latest
+
+    steps:
+      # Étape 1 : Récupérer le code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Étape 2 : Installer Python 3.11
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # Étape 3 : Installer les dépendances Python
+      - name: Install dependencies
+        working-directory: ml-service
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # Étape 4 : Vérifier la syntaxe du code Python
+      - name: Lint with flake8
+        working-directory: ml-service
+        run: |
+          pip install flake8
+          flake8 . --count --max-line-length=120 --statistics --exclude=__pycache__,models,chroma_db
