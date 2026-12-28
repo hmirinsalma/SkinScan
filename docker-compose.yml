@@ -1,0 +1,104 @@
+# ============================================
+# Docker Compose - SkinScan PFA 2026
+# Auteur : Salma Hmirine
+# Lance tous les services avec une seule commande :
+# docker-compose up --build
+# ============================================
+
+version: '3.8'
+
+services:
+
+  # -----------------------------------------------
+  # SERVICE 1 : Base de données MySQL
+  # -----------------------------------------------
+  database:
+    image: mysql:8.0
+    container_name: skinscan_db
+    environment:
+      MYSQL_DATABASE: skinscan_db
+      MYSQL_USER: skinscan_user
+      MYSQL_PASSWORD: skinscan_password_2026
+      MYSQL_ROOT_PASSWORD: root_password_2026
+    ports:
+      - "3306:3306"
+    volumes:
+      # Persister les données même si le container redémarre
+      - mysql_data:/var/lib/mysql
+    networks:
+      - skinscan_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password_2026"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # -----------------------------------------------
+  # SERVICE 2 : Backend ASP.NET Core
+  # -----------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: skinscan_backend
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=database;Port=3306;Database=skinscan_db;User=skinscan_user;Password=skinscan_password_2026
+    ports:
+      - "8080:8080"
+    networks:
+      - skinscan_network
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # -----------------------------------------------
+  # SERVICE 3 : ML Service Python
+  # -----------------------------------------------
+  ml-service:
+    build:
+      context: ./ml-service
+      dockerfile: Dockerfile
+    container_name: skinscan_ml
+    environment:
+      - PYTHONUNBUFFERED=1
+    ports:
+      - "5000:5000"
+    volumes:
+      # Monter les modèles entraînés sans les recopier dans l'image
+      - ./ml-service/models:/app/models
+    networks:
+      - skinscan_network
+    restart: unless-stopped
+
+  # -----------------------------------------------
+  # SERVICE 4 : Frontend React (Nginx)
+  # -----------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: skinscan_frontend
+    ports:
+      - "3000:80"
+    networks:
+      - skinscan_network
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+# -----------------------------------------------
+# VOLUMES : stockage persistant des données
+# -----------------------------------------------
+volumes:
+  mysql_data:
+    driver: local
+
+# -----------------------------------------------
+# RÉSEAU : tous les services communiquent entre eux
+# -----------------------------------------------
+networks:
+  skinscan_network:
+    driver: bridge
