@@ -5,7 +5,7 @@
 
 # ÉTAPE 1 : Build
 # On utilise le SDK .NET complet pour compiler le projet
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS builder
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS builder
 
 # Définir le dossier de travail
 WORKDIR /app
@@ -21,13 +21,12 @@ COPY . .
 # Compiler et publier en mode Release
 RUN dotnet publish ./SkinScan.API/SkinScan.API.csproj \
     --configuration Release \
-    --output /app/publish \
-    --no-restore
+    --output /app/publish
 
 # ============================================
 # ÉTAPE 2 : Production
 # On utilise seulement le Runtime (plus léger que le SDK)
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS production
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS production
 
 WORKDIR /app
 
