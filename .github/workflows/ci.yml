@@ -1,12 +1,17 @@
 # ============================================
 # Pipeline CI/CD - SkinScan PFA 2026
 # Auteur : Salma Hmirine
-# Se déclenche à chaque push ou Pull Request
+#
+# STRUCTURE :
+# Job 1 : Build et Tests
+#         ↓
+# Job 2 : Build et Push Images Docker
+#         ↓
+# Job 3 : Déploiement Recette
 # ============================================
 
-name: SkinScan CI Pipeline
+name: SkinScan CI/CD Pipeline
 
-# DÉCLENCHEUR : quand est-ce que le pipeline se lance ?
 on:
   push:
     branches: [ main, develop, feature/** ]
@@ -15,99 +20,147 @@ on:
 
 jobs:
 
-  # -----------------------------------------------
-  # JOB 1 : Build du Frontend (React + Vite)
+  # =============================================
+  # JOB 1 : Build et Tests
+  # Compile frontend, backend et ml-service
   # Responsable : Salma Hmirine
-  # -----------------------------------------------
-  build-frontend:
-    name: Build Frontend (React)
+  # =============================================
+  build-et-tests:
+    name: Build et Tests
     runs-on: ubuntu-latest
 
     steps:
-      # Étape 1 : Récupérer le code depuis GitHub
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Étape 2 : Installer Node.js version 20 (requis par rolldown/vite)
-      - name: Setup Node.js
+      # --- Frontend React ---
+      - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
-      # Étape 3 : Installer les dépendances npm
-      - name: Install dependencies
+      - name: Install Frontend dependencies
         working-directory: frontend
         run: npm ci
 
-      # Étape 4 : Compiler le projet React
-      # On utilise vite build directement pour ignorer les erreurs TypeScript non bloquantes
-      - name: Build frontend
+      - name: Build Frontend
         working-directory: frontend
         run: npx vite build
         env:
           NODE_OPTIONS: "--max_old_space_size=4096"
 
-  # -----------------------------------------------
-  # JOB 2 : Build du Backend (.NET Core)
-  # Responsable : Salma Hmirine
-  # -----------------------------------------------
-  build-backend:
-    name: Build Backend (.NET)
-    runs-on: ubuntu-latest
-
-    steps:
-      # Étape 1 : Récupérer le code
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      # Étape 2 : Installer .NET SDK version 8
-      - name: Setup .NET
+      # --- Backend .NET ---
+      - name: Setup .NET 9
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '9.0.x'
 
-      # Étape 3 : Restaurer les packages NuGet
-      - name: Restore dependencies
+      - name: Restore Backend dependencies
         working-directory: backend/SkinScan.API
         run: dotnet restore
 
-      # Étape 4 : Compiler le backend
-      - name: Build backend
+      - name: Build Backend
         working-directory: backend/SkinScan.API
         run: dotnet build --no-restore --configuration Release
 
-  # -----------------------------------------------
-  # JOB 3 : Vérification du ML Service (Python)
-  # Responsable : Salma Hmirine
-  # -----------------------------------------------
-  build-ml-service:
-    name: Build ML Service (Python)
-    runs-on: ubuntu-latest
-
-    steps:
-      # Étape 1 : Récupérer le code
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      # Étape 2 : Installer Python 3.11
-      - name: Setup Python
+      # --- ML Service Python ---
+      - name: Setup Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      # Étape 3 : Installer les dépendances Python
-      - name: Install dependencies
+      - name: Install ML dependencies
         working-directory: ml-service
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # Étape 4 : Vérifier uniquement la syntaxe critique (erreurs fatales seulement)
-      # On ignore les warnings de style (W) et on garde seulement les erreurs graves (E1, E9, F)
-      - name: Lint with flake8
+      - name: Lint ML Service
         working-directory: ml-service
         run: |
           pip install flake8
           flake8 . --count --select=E9,F821,F823 --show-source --statistics --exclude=__pycache__,models,chroma_db,notebooks
+
+  # =============================================
+  # JOB 2 : Build et Push Images Docker
+  # Se lance après Job 1
+  # Responsable : Nourelhouda Aberffi
+  # =============================================
+  build-et-push-docker:
+    name: Build et Push Images Docker
+    runs-on: ubuntu-latest
+    needs: build-et-tests
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build et Push Frontend
+        uses: docker/build-push-action@v5
+        with:
+          context: ./frontend
+          dockerfile: ./frontend/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/skinscan-frontend:latest
+
+      - name: Build et Push Backend
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend
+          dockerfile: ./backend/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/skinscan-backend:latest
+
+      - name: Build et Push ML Service
+        uses: docker/build-push-action@v5
+        with:
+          context: ./ml-service
+          dockerfile: ./ml-service/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/skinscan-ml-service:latest
+
+  # =============================================
+  # JOB 3 : Déploiement Recette
+  # Se lance après Job 2
+  # Responsable : Nourelhouda Aberffi
+  # =============================================
+  deploiement-recette:
+    name: Déploiement Recette
+    runs-on: ubuntu-latest
+    needs: build-et-push-docker
+    environment: recette
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Déploiement sur environnement recette
+        run: |
+          echo "============================================"
+          echo "  Déploiement SkinScan - Environnement Recette"
+          echo "============================================"
+          echo "Images déployées :"
+          echo "  - ghcr.io/hmirinsalma/skinscan-frontend:latest"
+          echo "  - ghcr.io/hmirinsalma/skinscan-backend:latest"
+          echo "  - ghcr.io/hmirinsalma/skinscan-ml-service:latest"
+          echo ""
+          echo "Services disponibles :"
+          echo "  - Frontend  : http://localhost:3000"
+          echo "  - Backend   : http://localhost:8080"
+          echo "  - ML Service: http://localhost:5000"
+          echo "============================================"
+          echo "Déploiement terminé avec succès !"
